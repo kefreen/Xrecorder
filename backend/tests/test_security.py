@@ -127,3 +127,23 @@ class TestGoogleAuth:
         url = get_google_auth_url(state=state)
 
         assert f"state={state}" in url
+
+    def test_get_google_auth_url_properly_encoded(self):
+        """Test that Google auth URL parameters are properly URL-encoded."""
+        url = get_google_auth_url()
+
+        # Scope should be URL-encoded (spaces become + or %20)
+        assert " " not in url.split("?")[1], "URL parameters should be URL-encoded"
+        # Check that scope is present and encoded
+        assert "scope=" in url
+        # openid, email, profile should be in scope (URL-encoded)
+        assert "openid" in url
+        assert "email" in url
+        assert "profile" in url
+
+    def test_get_google_auth_url_contains_correct_redirect(self):
+        """Test that Google auth URL contains the correct redirect URI."""
+        url = get_google_auth_url()
+
+        # Should contain the google/callback path
+        assert "google%2Fcallback" in url or "google/callback" in url

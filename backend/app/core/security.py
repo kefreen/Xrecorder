@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
+from urllib.parse import urlencode
 
 from fastapi import HTTPException, status
 from google.auth.transport import requests as google_requests
@@ -85,7 +86,8 @@ def get_google_auth_url(state: Optional[str] = None) -> str:
     if state:
         params["state"] = state
 
-    query_string = "&".join(f"{k}={v}" for k, v in params.items())
+    # Use urlencode to properly encode all parameters
+    query_string = urlencode(params)
     return f"{GOOGLE_AUTH_URL}?{query_string}"
 
 

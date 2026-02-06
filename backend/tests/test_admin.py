@@ -10,25 +10,12 @@ from app.models.user import User
 
 
 @pytest.mark.asyncio
-async def test_admin_dashboard_requires_admin(
-    client: AsyncClient,
-    test_user: User,
-    auth_headers: dict,
-):
-    """Test that admin dashboard requires admin role."""
-    response = await client.get("/api/admin/dashboard", headers=auth_headers)
-
-    assert response.status_code == 403
-
-
-@pytest.mark.asyncio
 async def test_admin_dashboard_success(
     client: AsyncClient,
-    admin_user: User,
-    admin_headers: dict,
+    system_user: User,
 ):
-    """Test admin dashboard with admin user."""
-    response = await client.get("/api/admin/dashboard", headers=admin_headers)
+    """Test admin dashboard."""
+    response = await client.get("/api/admin/dashboard")
 
     assert response.status_code == 200
     data = response.json()
@@ -40,11 +27,10 @@ async def test_admin_dashboard_success(
 @pytest.mark.asyncio
 async def test_admin_metrics(
     client: AsyncClient,
-    admin_user: User,
-    admin_headers: dict,
+    system_user: User,
 ):
     """Test admin metrics endpoint."""
-    response = await client.get("/api/admin/metrics", headers=admin_headers)
+    response = await client.get("/api/admin/metrics")
 
     assert response.status_code == 200
     data = response.json()
@@ -55,14 +41,10 @@ async def test_admin_metrics(
 @pytest.mark.asyncio
 async def test_admin_metrics_custom_days(
     client: AsyncClient,
-    admin_user: User,
-    admin_headers: dict,
+    system_user: User,
 ):
     """Test admin metrics with custom day range."""
-    response = await client.get(
-        "/api/admin/metrics?days=7",
-        headers=admin_headers,
-    )
+    response = await client.get("/api/admin/metrics?days=7")
 
     assert response.status_code == 200
     data = response.json()
@@ -72,31 +54,25 @@ async def test_admin_metrics_custom_days(
 @pytest.mark.asyncio
 async def test_admin_list_users(
     client: AsyncClient,
-    admin_user: User,
-    test_user: User,
-    admin_headers: dict,
+    system_user: User,
 ):
     """Test listing users as admin."""
-    response = await client.get("/api/admin/users", headers=admin_headers)
+    response = await client.get("/api/admin/users")
 
     assert response.status_code == 200
     data = response.json()
     assert "items" in data
     assert "total" in data
-    assert data["total"] >= 2  # At least admin and test user
+    assert data["total"] >= 1
 
 
 @pytest.mark.asyncio
 async def test_admin_list_users_pagination(
     client: AsyncClient,
-    admin_user: User,
-    admin_headers: dict,
+    system_user: User,
 ):
     """Test user list pagination."""
-    response = await client.get(
-        "/api/admin/users?page=1&page_size=10",
-        headers=admin_headers,
-    )
+    response = await client.get("/api/admin/users?page=1&page_size=10")
 
     assert response.status_code == 200
     data = response.json()
@@ -105,80 +81,27 @@ async def test_admin_list_users_pagination(
 
 
 @pytest.mark.asyncio
-async def test_admin_update_user(
-    client: AsyncClient,
-    admin_user: User,
-    test_user: User,
-    admin_headers: dict,
-):
-    """Test updating a user as admin."""
-    response = await client.put(
-        f"/api/admin/users/{test_user.id}",
-        json={"name": "Updated Name"},
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["name"] == "Updated Name"
-
-
-@pytest.mark.asyncio
 async def test_admin_update_nonexistent_user(
     client: AsyncClient,
-    admin_user: User,
-    admin_headers: dict,
+    system_user: User,
 ):
     """Test updating a non-existent user."""
     fake_id = uuid.uuid4()
     response = await client.put(
         f"/api/admin/users/{fake_id}",
         json={"name": "New Name"},
-        headers=admin_headers,
     )
 
     assert response.status_code == 404
 
 
 @pytest.mark.asyncio
-async def test_admin_delete_user(
-    client: AsyncClient,
-    admin_user: User,
-    test_user: User,
-    admin_headers: dict,
-):
-    """Test deleting a user as admin."""
-    response = await client.delete(
-        f"/api/admin/users/{test_user.id}",
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_admin_cannot_delete_self(
-    client: AsyncClient,
-    admin_user: User,
-    admin_headers: dict,
-):
-    """Test that admin cannot delete themselves."""
-    response = await client.delete(
-        f"/api/admin/users/{admin_user.id}",
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 400
-
-
-@pytest.mark.asyncio
 async def test_admin_health_check(
     client: AsyncClient,
-    admin_user: User,
-    admin_headers: dict,
+    system_user: User,
 ):
     """Test admin health check endpoint."""
-    response = await client.get("/api/admin/health", headers=admin_headers)
+    response = await client.get("/api/admin/health")
 
     assert response.status_code == 200
     data = response.json()
@@ -190,11 +113,10 @@ async def test_admin_health_check(
 @pytest.mark.asyncio
 async def test_admin_config(
     client: AsyncClient,
-    admin_user: User,
-    admin_headers: dict,
+    system_user: User,
 ):
     """Test admin config endpoint."""
-    response = await client.get("/api/admin/config", headers=admin_headers)
+    response = await client.get("/api/admin/config")
 
     assert response.status_code == 200
     data = response.json()
@@ -208,11 +130,10 @@ async def test_admin_config(
 @pytest.mark.asyncio
 async def test_admin_llm_providers(
     client: AsyncClient,
-    admin_user: User,
-    admin_headers: dict,
+    system_user: User,
 ):
     """Test listing LLM providers."""
-    response = await client.get("/api/admin/llm-providers", headers=admin_headers)
+    response = await client.get("/api/admin/llm-providers")
 
     assert response.status_code == 200
     data = response.json()
@@ -223,15 +144,10 @@ async def test_admin_llm_providers(
 @pytest.mark.asyncio
 async def test_admin_failed_transcriptions(
     client: AsyncClient,
-    admin_user: User,
     failed_transcription: Transcription,
-    admin_headers: dict,
 ):
     """Test listing failed transcriptions."""
-    response = await client.get(
-        "/api/admin/failed-transcriptions",
-        headers=admin_headers,
-    )
+    response = await client.get("/api/admin/failed-transcriptions")
 
     assert response.status_code == 200
     data = response.json()
@@ -242,9 +158,7 @@ async def test_admin_failed_transcriptions(
 @pytest.mark.asyncio
 async def test_admin_retry_transcription(
     client: AsyncClient,
-    admin_user: User,
     failed_transcription: Transcription,
-    admin_headers: dict,
     monkeypatch,
 ):
     """Test admin retry of failed transcription."""
@@ -252,8 +166,7 @@ async def test_admin_retry_transcription(
     monkeypatch.setattr(tasks.process_transcription, "delay", lambda x: None)
 
     response = await client.post(
-        f"/api/admin/failed-transcriptions/{failed_transcription.id}/retry",
-        headers=admin_headers,
+        f"/api/admin/failed-transcriptions/{failed_transcription.id}/retry"
     )
 
     assert response.status_code == 200

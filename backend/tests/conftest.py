@@ -17,11 +17,10 @@ from sqlalchemy.pool import StaticPool
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from app.core.config import settings
-from app.core.security import create_access_token
 from app.models.base import Base
 from app.models.user import AuthProvider, User, UserRole
 from app.models.transcription import Transcription, TranscriptionStatus, TranscriptionLanguage
-from app.api.deps import get_db
+from app.api.deps import get_db, DEFAULT_USER_EMAIL
 from app.main import app
 
 # Use PostgreSQL for tests (same as production) via test container
@@ -32,10 +31,10 @@ TEST_DATABASE_URL = os.getenv(
 )
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="function")
 def event_loop():
     """Create event loop for async tests."""
-    loop = asyncio.get_event_loop_policy().new_event_loop()
+    loop = asyncio.new_event_loop()
     yield loop
     loop.close()
 
@@ -77,15 +76,14 @@ async def db_session(async_engine) -> AsyncGenerator[AsyncSession, None]:
 
 
 @pytest_asyncio.fixture(scope="function")
-async def test_user(db_session: AsyncSession) -> User:
-    """Create a test user."""
+async def system_user(db_session: AsyncSession) -> User:
+    """Create the default system user used by the application."""
     user = User(
         id=uuid.uuid4(),
-        email="test@example.com",
-        name="Test User",
-        google_id="google_test_123",
-        role=UserRole.USER,
-        auth_provider=AuthProvider.GOOGLE,
+        email=DEFAULT_USER_EMAIL,
+        name="Sistema",
+        role=UserRole.ADMIN,
+        auth_provider=AuthProvider.LOCAL,
         is_active=True,
         email_verified=True,
     )
@@ -96,58 +94,27 @@ async def test_user(db_session: AsyncSession) -> User:
 
 
 @pytest_asyncio.fixture(scope="function")
-async def admin_user(db_session: AsyncSession) -> User:
-    """Create an admin test user."""
-    user = User(
-        id=uuid.uuid4(),
-        email="admin@example.com",
-        name="Admin User",
-        google_id="google_admin_123",
-        role=UserRole.ADMIN,
-        auth_provider=AuthProvider.GOOGLE,
-        is_active=True,
-        email_verified=True,
-    )
-    db_session.add(user)
-    await db_session.commit()
-    await db_session.refresh(user)
-    return user
+async def test_user(db_session: AsyncSession, system_user: User) -> User:
+    """Return the system user as the test user."""
+    return system_user
+
+
+@pytest_asyncio.fixture(scope="function")
+async def admin_user(db_session: AsyncSession, system_user: User) -> User:
+    """Return the system user as the admin user."""
+    return system_user
 
 
 @pytest.fixture
-def user_token(test_user: User) -> str:
-    """Generate JWT token for test user."""
-    token_data = {
-        "sub": str(test_user.id),
-        "email": test_user.email,
-        "name": test_user.name,
-        "role": test_user.role.value,
-    }
-    return create_access_token(data=token_data)
+def auth_headers() -> dict:
+    """Get empty authorization headers (no auth required)."""
+    return {}
 
 
 @pytest.fixture
-def admin_token(admin_user: User) -> str:
-    """Generate JWT token for admin user."""
-    token_data = {
-        "sub": str(admin_user.id),
-        "email": admin_user.email,
-        "name": admin_user.name,
-        "role": admin_user.role.value,
-    }
-    return create_access_token(data=token_data)
-
-
-@pytest.fixture
-def auth_headers(user_token: str) -> dict:
-    """Get authorization headers for test user."""
-    return {"Authorization": f"Bearer {user_token}"}
-
-
-@pytest.fixture
-def admin_headers(admin_token: str) -> dict:
-    """Get authorization headers for admin user."""
-    return {"Authorization": f"Bearer {admin_token}"}
+def admin_headers() -> dict:
+    """Get empty authorization headers (no auth required)."""
+    return {}
 
 
 @pytest_asyncio.fixture(scope="function")

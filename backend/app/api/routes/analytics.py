@@ -226,35 +226,35 @@ async def get_dashboard_stats(
     current_user: CurrentUser,
 ):
     """Get overall dashboard statistics for the current user."""
-    # Build base query
-    base_query = select(Transcription).where(Transcription.user_id == current_user.id)
-
-    # Admin can see all stats
+    # Build base filter condition
+    base_filter = Transcription.user_id == current_user.id
     if current_user.role == UserRole.ADMIN:
-        base_query = select(Transcription)
+        base_filter = True  # No filter for admin
 
     # Get counts by status
     status_counts = {}
     for status_value in TranscriptionStatus:
-        count_query = select(func.count()).select_from(
-            base_query.where(Transcription.status == status_value).subquery()
+        count_query = select(func.count(Transcription.id)).where(
+            base_filter, Transcription.status == status_value
         )
         count = (await db.execute(count_query)).scalar() or 0
         status_counts[status_value.value] = count
 
     # Get total transcriptions
-    total_query = select(func.count()).select_from(base_query.subquery())
+    total_query = select(func.count(Transcription.id)).where(base_filter)
     total = (await db.execute(total_query)).scalar() or 0
 
     # Get total minutes transcribed
-    duration_query = select(func.sum(Transcription.audio_duration_seconds)).select_from(
-        base_query.where(Transcription.status == TranscriptionStatus.COMPLETED).subquery()
+    duration_query = select(func.sum(Transcription.audio_duration_seconds)).where(
+        base_filter, Transcription.status == TranscriptionStatus.COMPLETED
     )
     total_seconds = (await db.execute(duration_query)).scalar() or 0
     total_minutes = total_seconds // 60
 
     # Get recent transcriptions
-    recent_query = base_query.order_by(Transcription.created_at.desc()).limit(5)
+    recent_query = select(Transcription).where(base_filter).order_by(
+        Transcription.created_at.desc()
+    ).limit(5)
     recent_result = await db.execute(recent_query)
     recent = recent_result.scalars().all()
 

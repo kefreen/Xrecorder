@@ -1,16 +1,15 @@
 """API dependencies for authentication and database."""
 
+import uuid
 from typing import Annotated, AsyncGenerator
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
-from app.core.security import decode_access_token
-from app.models.user import User, UserRole
+from app.models.user import AuthProvider, User, UserRole
 
 # Create async engine
 # Convert sync URL to async URL
@@ -36,8 +35,8 @@ async_session = sessionmaker(
     expire_on_commit=False,
 )
 
-# Security
-security = HTTPBearer()
+# Default system user email
+DEFAULT_USER_EMAIL = "system@xrecorder.app"
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
@@ -49,60 +48,34 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             await session.close()
 
 
-async def get_current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
+async def get_or_create_default_user(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> User:
-    """Dependency to get current authenticated user."""
-    token = credentials.credentials
-
-    # Decode token
-    payload = decode_access_token(token)
-    user_id = payload.get("sub")
-
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token payload",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    # Get user from database
+    """Get or create a default system user for non-authenticated access."""
     result = await db.execute(
-        select(User).where(User.id == user_id)
+        select(User).where(User.email == DEFAULT_USER_EMAIL)
     )
     user = result.scalar_one_or_none()
 
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found",
+        # Create default system user
+        user = User(
+            id=uuid.uuid4(),
+            email=DEFAULT_USER_EMAIL,
+            name="Sistema",
+            role=UserRole.ADMIN,
+            auth_provider=AuthProvider.LOCAL,
+            is_active=True,
+            email_verified=True,
         )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
 
     return user
 
 
-async def get_current_active_user(
-    current_user: Annotated[User, Depends(get_current_user)],
-) -> User:
-    """Dependency to get current active user."""
-    # Add any active user checks here if needed
-    return current_user
-
-
-async def get_current_admin_user(
-    current_user: Annotated[User, Depends(get_current_user)],
-) -> User:
-    """Dependency to get current admin user."""
-    if current_user.role != UserRole.ADMIN:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access required",
-        )
-    return current_user
-
-
 # Type aliases for cleaner dependency injection
 DBSession = Annotated[AsyncSession, Depends(get_db)]
-CurrentUser = Annotated[User, Depends(get_current_active_user)]
-AdminUser = Annotated[User, Depends(get_current_admin_user)]
+CurrentUser = Annotated[User, Depends(get_or_create_default_user)]
+AdminUser = Annotated[User, Depends(get_or_create_default_user)]

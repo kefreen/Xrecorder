@@ -16,35 +16,12 @@ import {
 import Link from 'next/link';
 
 export default function DashboardPage() {
-  const { user, isLoading: authLoading } = useAuth();
+  const { user } = useAuth();
 
   const { data: stats, isLoading } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: () => api.get('/analytics/dashboard').then(res => res.data),
-    enabled: !!user,
   });
-
-  if (authLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="spinner h-8 w-8" />
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64">
-        <h2 className="text-2xl font-semibold mb-4">Welcome to Xrecorder</h2>
-        <p className="text-slate-600 mb-6">
-          AI-powered audio and video transcription with insights
-        </p>
-        <Link href="/login" className="btn-primary">
-          Sign in with Google
-        </Link>
-      </div>
-    );
-  }
 
   return (
     <div>

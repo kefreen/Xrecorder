@@ -21,21 +21,9 @@ async def test_get_supported_formats(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_upload_requires_auth(client: AsyncClient):
-    """Test that upload requires authentication."""
-    files = {"file": ("test.mp3", b"fake audio content", "audio/mpeg")}
-    data = {"language": "pt-BR"}
-
-    response = await client.post("/api/upload/", files=files, data=data)
-
-    assert response.status_code == 403
-
-
-@pytest.mark.asyncio
 async def test_upload_invalid_format(
     client: AsyncClient,
-    test_user: User,
-    auth_headers: dict,
+    system_user: User,
 ):
     """Test uploading file with invalid format."""
     files = {"file": ("test.txt", b"text content", "text/plain")}
@@ -45,7 +33,6 @@ async def test_upload_invalid_format(
         "/api/upload/",
         files=files,
         data=data,
-        headers=auth_headers,
     )
 
     assert response.status_code == 400
@@ -55,14 +42,10 @@ async def test_upload_invalid_format(
 @pytest.mark.asyncio
 async def test_upload_missing_file(
     client: AsyncClient,
-    test_user: User,
-    auth_headers: dict,
+    system_user: User,
 ):
     """Test upload endpoint without file."""
-    response = await client.post(
-        "/api/upload/",
-        headers=auth_headers,
-    )
+    response = await client.post("/api/upload/")
 
     assert response.status_code == 422  # Validation error
 
@@ -70,8 +53,7 @@ async def test_upload_missing_file(
 @pytest.mark.asyncio
 async def test_upload_valid_mp3(
     client: AsyncClient,
-    test_user: User,
-    auth_headers: dict,
+    system_user: User,
     monkeypatch,
 ):
     """Test uploading a valid MP3 file."""
@@ -88,7 +70,6 @@ async def test_upload_valid_mp3(
         "/api/upload/",
         files=files,
         data=data,
-        headers=auth_headers,
     )
 
     assert response.status_code == 200
@@ -101,8 +82,7 @@ async def test_upload_valid_mp3(
 @pytest.mark.asyncio
 async def test_upload_valid_mp4(
     client: AsyncClient,
-    test_user: User,
-    auth_headers: dict,
+    system_user: User,
     monkeypatch,
 ):
     """Test uploading a valid MP4 file."""
@@ -118,7 +98,6 @@ async def test_upload_valid_mp4(
         "/api/upload/",
         files=files,
         data=data,
-        headers=auth_headers,
     )
 
     assert response.status_code == 200
@@ -129,8 +108,7 @@ async def test_upload_valid_mp4(
 @pytest.mark.asyncio
 async def test_upload_with_default_language(
     client: AsyncClient,
-    test_user: User,
-    auth_headers: dict,
+    system_user: User,
     monkeypatch,
 ):
     """Test upload uses default language when not specified."""
@@ -143,34 +121,20 @@ async def test_upload_with_default_language(
     response = await client.post(
         "/api/upload/",
         files=files,
-        headers=auth_headers,
     )
 
     assert response.status_code == 200
 
 
 @pytest.mark.asyncio
-async def test_upload_url_requires_auth(client: AsyncClient):
-    """Test that URL upload requires authentication."""
-    response = await client.post(
-        "/api/upload/url",
-        json={"url": "https://example.com/audio.mp3"},
-    )
-
-    assert response.status_code == 403
-
-
-@pytest.mark.asyncio
 async def test_upload_url_invalid_url(
     client: AsyncClient,
-    test_user: User,
-    auth_headers: dict,
+    system_user: User,
 ):
     """Test URL upload with invalid URL."""
     response = await client.post(
         "/api/upload/url",
         params={"url": "not-a-valid-url", "language": "pt-BR"},
-        headers=auth_headers,
     )
 
     assert response.status_code == 400

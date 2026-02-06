@@ -13,13 +13,8 @@ from app.core.security import (
 
 
 class TestPasswordHashing:
-    """Tests for password hashing functions.
+    """Tests for password hashing functions."""
 
-    Note: These tests may fail due to passlib/bcrypt compatibility issues.
-    The functions are marked as xfail until the library issue is resolved.
-    """
-
-    @pytest.mark.xfail(reason="passlib/bcrypt compatibility issue with newer bcrypt versions")
     def test_password_hash_creation(self):
         """Test that password hashing works."""
         password = "my_secure_password"
@@ -28,7 +23,6 @@ class TestPasswordHashing:
         assert hashed != password
         assert len(hashed) > 0
 
-    @pytest.mark.xfail(reason="passlib/bcrypt compatibility issue with newer bcrypt versions")
     def test_password_verification_success(self):
         """Test successful password verification."""
         password = "my_secure_password"
@@ -36,7 +30,6 @@ class TestPasswordHashing:
 
         assert verify_password(password, hashed) is True
 
-    @pytest.mark.xfail(reason="passlib/bcrypt compatibility issue with newer bcrypt versions")
     def test_password_verification_failure(self):
         """Test failed password verification."""
         password = "my_secure_password"
@@ -44,7 +37,6 @@ class TestPasswordHashing:
 
         assert verify_password("wrong_password", hashed) is False
 
-    @pytest.mark.xfail(reason="passlib/bcrypt compatibility issue with newer bcrypt versions")
     def test_different_hashes_for_same_password(self):
         """Test that same password produces different hashes (salt)."""
         password = "my_secure_password"

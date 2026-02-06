@@ -75,7 +75,7 @@ export const uploadApi = {
     formData.append('file', file);
     formData.append('language', language);
 
-    return api.post('/upload', formData, {
+    return api.post('/upload/', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
